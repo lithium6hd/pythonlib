@@ -6,6 +6,7 @@ from user_devices.ADwinProII.labscript_devices_ADwin_modules import ADwinAI8,ADw
 from user_devices.DDS_AS065.labscript_devices import DDS_AS065
 from labscript_devices.IMAQdxCamera.labscript_devices import IMAQdxCamera
 from user_devices.StaticLV2SLM.labscript_devices import StaticSLM
+from user_devices.Rigol_DG4000.labscript_devices import Rigol
 
 import routines.experiment_blocks as experiment
 
@@ -25,6 +26,7 @@ DDS_AS065("DDS_RF", parent_device=DIO32_1, connection="28", device_address="10.1
 IMAQdxCamera("MOT_Counting", parent_device=DIO32_1, connection="21", serial_number="1E1001551991", camera_attributes={'AcquisitionControl::ExposureAuto': 'Off', 'AcquisitionControl::ExposureTime': mot_counting_exposure_duration_connection_table, 'AnalogControl::GainAuto': 'Off', 'AnalogControl::Gain': 0, 'AcquisitionControl::TriggerMode': 'On', 'AcquisitionControl::TriggerActivation': 'RisingEdge', "ImageFormatControl::PixelFormat": "Mono16", "ImageFormatControl::Width": image_roi_width, "ImageFormatControl::Height":image_roi_height, "ImageFormatControl::OffsetX": image_roi_offset_x, "ImageFormatControl::OffsetY": image_roi_offset_y}, orientation="PoC6", exception_on_failed_shot=False) # Install NI package manager and then NI-Vision software
 
 StaticSLM("SLM_812", device_address='147.142.16.75', device_port=65234)
+
 
 # Digital Outputs
 # DigitalOut("Shutter_Cooler", parent_device=DIO32_1, connection="1")
@@ -69,7 +71,7 @@ DigitalOut("Trigger_Orca_Quest", parent_device=DIO32_1, connection="26")
 DigitalOut("RF_Switch", parent_device=DIO32_1, connection="27")
 # DigitalOut("RF_DDS_Trigger", parent_device=DIO32_1, connection="28")
 DigitalOut("Trigger_Monitoring", parent_device=DIO32_1, connection="29")
-DigitalOut("Trigger_Tweezer_Modulation", parent_device=DIO32_1, connection="30")
+# DigitalOut("Trigger_Tweezer_Modulation", parent_device=DIO32_1, connection="30")
 DigitalOut("Trigger_VODT_Modulation", parent_device=DIO32_1, connection="31")
 DigitalOut("Trigger_HODT_PD_Logging", parent_device=DIO32_1, connection="32")
 
@@ -105,6 +107,7 @@ Shutter("Shutter_Shielding", parent_device=DIO32_2, connection="17", delay=(0,0)
 # DigitalOut("", parent_device=DIO32_2, connection="26")
 # DigitalOut("", parent_device=DIO32_2, connection="27")
 # DigitalOut("", parent_device=DIO32_2, connection="28")
+# DigitalOut("", parent_device=DIO32_2, connection="29")
 DigitalOut("Trigger_Rigol_Microwave", parent_device=DIO32_2, connection="29")
 # DigitalOut("Shutter_Nuvu", parent_device=DIO32_2, connection="31")
 Shutter("Shutter_Nuvu", parent_device=DIO32_2, connection="30", delay=(0, 0), open_state=0)
@@ -148,6 +151,8 @@ AnalogIn("AIN_13", parent_device=AI8_2, connection="6")
 AnalogIn("Photodiode_808_Tweezer_Gain1", parent_device=AI8_2, connection="7")
 AnalogIn("Photodiode_808_Tweezer_Gain50", parent_device=AI8_2, connection="8")
 #AnalogIn("AIN_16", parent_device=AI8_2, connection="8", scale_factor=8)
+
+Rigol("Trap_Modulation_Rigol", parent_device=DIO32_1, connection="30", device_address="10.14.1.9")
 
 class Experiment_Parameters:
     def __init__(self):
@@ -215,6 +220,7 @@ if __name__ == '__main__':
 
     if do_tweezer_spilling:
         add_time_marker(t, "Spilling")
+        
         for i in range(spilling_repetitions):
             t = experiment.spilling(t, parameters)
         
@@ -232,7 +238,27 @@ if __name__ == '__main__':
         t += flashing_delay
         t = experiment.flashing(t, parameters)
         
+    if measure_tweezer_trap_frequencies:
+        ######################################################################################
+        ### - Prepare atoms in the 1064 tweezer
+        ### - Disable Spilling
+        ###   - Set spilling depth to desired atom number
+        ### - Enable Tweezer Modulation
+        ### - Enable Counting in the MOT
+        ######################################################################################
+        add_time_marker(t, "Start Tweezer Trap Frequency Measurement")
+        t = experiment.spilling(t, parameters)
+        
+        t = experiment.tweezer_modulation(t, parameters)
+        
+        t = experiment.spilling(t, parameters)
+        
     if do_shielding_measurement:
+        #######################################################################################
+        ### - Prepare atoms in the 812 tweezer
+        ### - Disable Spilling
+        ### - Set parameters in the "Shielding Measurement" block
+        #######################################################################################
         t = experiment.spilling_812(t, parameters)
         
         if parameters.tweezer_812_pd_after_slm_gain50_unit_conversion.mW_to_base(tweezer_812_shielding_power) < tweezer_812_pd_after_slm_gain50_upper_limit:

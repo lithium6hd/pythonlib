@@ -5,11 +5,11 @@
 ' Control_long_Delays_for_Stop   = No
 ' Priority                       = High
 ' Version                        = 1
-' ADbasic_Version                = 6.3.1
+' ADbasic_Version                = 6.4.0
 ' Optimize                       = Yes
 ' Optimize_Level                 = 4
 ' Stacksize                      = 1000
-' Info_Last_Save                 = QI-ADWIN  QI-ADWIN\labuser
+' Info_Last_Save                 = UC-HQA-PC2  UC-HQA-PC2\ultracold
 '<Header End>
 #include adwinpro_all.inc
 
@@ -28,11 +28,11 @@
 ' Set Module Adresses
 ' TODO get or set these values from labscript ?
 #define DIO1  1                         'DIO  Card 32
-#define DIO2  2                         'DIO  Card 32
-#define AIN1  3                         'AIN  Card 8/16
-#define AIN2  4                         'AIN  Card 8/16
-#define AOUT1 5                         'AOUT Card 8/16
-#define AOUT2 6                         'AOUT Card 8/16
+#define DIO2  5                         'DIO  Card 32
+#define AIN1  2                         'AIN  Card 8/16
+#define AIN2  6                         'AIN  Card 8/16
+#define AOUT1 3                         'AOUT Card 8/16
+#define AOUT2 4                         'AOUT Card 8/16
 
 ' Declare arrays for analog data from experiment control software
 DIM DATA_1[MAX_EVENTS] AS LONG          'Analog time
@@ -129,7 +129,7 @@ init:
   P2_DigProg(DIO2, 1111b)     'Channel 32-63 as outputs
 
   'Initialize pointers to Tico memory
-  P2_TiCo_Reset(000011b)
+  P2_TiCo_Reset(010001b)
   P2_TDrv_Init(DIO1, 1, PTR_TICO1)    'Data Transfer to Module DIO1
   P2_TDrv_Init(DIO2, 1, PTR_TICO2)    'Data Transfer Module DIO2
 
@@ -236,7 +236,7 @@ init:
   POKE((68050100h OR  shift_left(AIN2,20)),1)
 
   'Start Conversion for first event
-  P2_Sync_All(001100b)
+  P2_Sync_All(100010b)
   'Wait for 200 * 10ns to make sure that first ADC values are ready
   CPU_Sleep(200) ' TODO: Do we still need to wait if we set DIOs after Sync All?
 
@@ -244,6 +244,7 @@ init:
   ' DIG I/O-0 as input with rising edge
   ' DIG I/O-1 as output
   CPU_Dig_IO_Config(110010b)
+  'CPU_Dig_IO_Config(000010b)
   CPU_Digout(1,1)
 
   ' Set first output values at DIOs
@@ -265,7 +266,7 @@ EVENT:
   P2_READ_ADCF8(AIN2, act_values, 9)   'READ CHANNEL 1-8 OF AIN MODULE 2
 
   'Start conversion at all ADC Channels Synced for next Event
-  P2_Sync_All(001100b)
+  P2_Sync_All(100010b)
   
   'Synchronize DIO Channels (once after 20 events)
   if(processIdx = 20) then
@@ -274,7 +275,7 @@ EVENT:
   endif
   
   'Set all voltages synchronously
-  P2_Sync_All(110000b)
+  P2_Sync_All(001100b)
 
   '======================= INCREASE TIME (IF NO WAIT) ======================
   '======================= SAVE MEASURED AIN VALUES ======================

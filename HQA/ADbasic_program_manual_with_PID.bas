@@ -5,11 +5,11 @@
 ' Control_long_Delays_for_Stop   = No
 ' Priority                       = High
 ' Version                        = 1
-' ADbasic_Version                = 6.3.1
+' ADbasic_Version                = 6.4.0
 ' Optimize                       = Yes
-' Optimize_Level                 = 4
+' Optimize_Level                 = 1
 ' Stacksize                      = 1000
-' Info_Last_Save                 = ATI098-60  ATI098-60\labuser
+' Info_Last_Save                 = UC-HQA-PC2  UC-HQA-PC2\ultracold
 '<Header End>
 #include adwinpro_all.inc
 
@@ -17,11 +17,11 @@
 #define N               32768       ' Max Voltage offset by ZERO
 
 #define DIO1  1              ' DIO  Card 32
-#define DIO2  2              ' DIO  Card 32
-#define AIN1  3              ' AIN  Card 8/16
-#define AIN2  4              ' AIN  Card 8/16
-#define AOUT1 5              ' AOUT Card 8/16
-#define AOUT2 6              ' AOUT Card 8/16
+#define DIO2  5              ' DIO  Card 32
+#define AIN1  2              ' AIN  Card 8/16
+#define AIN2  6              ' AIN  Card 8/16
+#define AOUT1 3              ' AOUT Card 8/16
+#define AOUT2 4              ' AOUT Card 8/16
 
 #define AOUTNO 16            ' Number of output channels
 
