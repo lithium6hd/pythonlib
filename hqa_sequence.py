@@ -5,12 +5,18 @@ from user_devices.ADwinProII.labscript_devices import ADwinProII
 from user_devices.ADwinProII.labscript_devices_ADwin_modules import ADwinAI8,ADwinAO8,ADwinDIO32
 from user_devices.DDS_AS065.labscript_devices import DDS_AS065
 from labscript_devices.IMAQdxCamera.labscript_devices import IMAQdxCamera
+from user_devices.NuvuCamera.labscript_devices import NuvuCamera
+from user_devices.DCAMCamera.labscript_devices import DCAMCamera
 from user_devices.StaticLV2SLM.labscript_devices import StaticSLM
 from user_devices.Rigol_DG4000.labscript_devices import Rigol
+from user_devices.PasquansLock.labscript_devices import PasquansLock
+from user_devices.RFSoC4x2.labscript_devices import RFSoC4x2, RFSoCChannel
+from user_devices.Motorized_Mounts.labscript_devices import MotorizedMirrorMounts, Mirror, MirrorServo
 
-import routines.experiment_blocks as experiment
 
 from user_devices import unitconversions
+
+# import routines.experiment_blocks_new as experiment
 
 # Create ADwin-Pro II Hardware
 ADwinProII("ADwin", 1, process_buffered, process_manual)
@@ -22,11 +28,34 @@ ADwinAI8("AI8_1", ADwin, module_address=2)
 ADwinAI8("AI8_2", ADwin, module_address=6)
 
 DDS_AS065("DDS_RF", parent_device=DIO32_1, connection="28", device_address="10.11.1.213", device_port=80, trigger_duration=0.01*ms)
+#RFSoC4x2("rfsoc", parent_device=DIO32_2, connection="28", server_host="10.14.1.26", server_port=8000)
+#RFSoCChannel("MW_RFSoC", parent_device=rfsoc, connection="DAC_A")
 
 IMAQdxCamera("MOT_Counting", parent_device=DIO32_1, connection="21", serial_number="1E1001551991", camera_attributes={'AcquisitionControl::ExposureAuto': 'Off', 'AcquisitionControl::ExposureTime': mot_counting_exposure_duration_connection_table, 'AnalogControl::GainAuto': 'Off', 'AnalogControl::Gain': 0, 'AcquisitionControl::TriggerMode': 'On', 'AcquisitionControl::TriggerActivation': 'RisingEdge', "ImageFormatControl::PixelFormat": "Mono16", "ImageFormatControl::Width": image_roi_width, "ImageFormatControl::Height":image_roi_height, "ImageFormatControl::OffsetX": image_roi_offset_x, "ImageFormatControl::OffsetY": image_roi_offset_y}, orientation="PoC6", exception_on_failed_shot=False) # Install NI package manager and then NI-Vision software
+# 'AcquisitionControl::FrameRateAuto': 'Off',
+DCAMCamera("Orca", parent_device=DIO32_1, connection="26", serial_number="000105", pixel_size=[1.0, 1.0], camera_attributes={'READOUT SPEED': 1.0, 'TRIGGER SOURCE': 2.0, 'EXPOSURE TIME': orca_exposure_time, 'SUBARRAY HPOS': orca_record_roi_offset[0], 'SUBARRAY HSIZE': orca_record_roi_size[0], 'SUBARRAY VPOS': orca_record_roi_offset[1], 'SUBARRAY VSIZE': orca_record_roi_size[1],  'SUBARRAY MODE': 2.0})
+# NuvuCamera("Nuvu", parent_device=DIO32_2, connection="14", serial_number="16593063", camera_attributes={"exposure_time":nuvu_exposure_time, "emccd_gain":nuvu_emccd_gain, "trigger_mode":1, "shutter_mode":2, "timeout": 10000}, exception_on_failed_shot=False)
+
 
 StaticSLM("SLM_812", device_address='147.142.16.75', device_port=65234)
 
+mirror_mounts = MotorizedMirrorMounts(
+    name='experiment_table_mirror_mounts',
+    host='10.11.1.13',    # Arduino IP address
+    port=5000,
+    default_mode='A',
+    # Precision-mode settle time = precision_a + precision_b * |delta| (ms):
+    precision_a=200,
+    precision_b=2
+    )
+
+HODT_mirror = Mirror(
+    name='HODT_mirror',
+    parent_device=mirror_mounts,
+    x_channel=5, y_channel=4,
+    # x_limits=(20, 180),
+    # y_limits=(30, 170),
+)
 
 # Digital Outputs
 # DigitalOut("Shutter_Cooler", parent_device=DIO32_1, connection="1")
@@ -67,7 +96,7 @@ Shutter("Shutter_VODT", parent_device=DIO32_1, connection="23", delay=(0, 0), op
 Shutter("Shutter_eHODT", parent_device=DIO32_1, connection="24", delay=(0, 0), open_state=0)
 # DigitalOut("Trigger_MOT_Logging", parent_device=DIO32_1, connection="25")
 Trigger("Trigger_MOT_Logging", parent_device=DIO32_1, connection="25")
-DigitalOut("Trigger_Orca_Quest", parent_device=DIO32_1, connection="26")
+#DigitalOut("Trigger_Orca_Quest", parent_device=DIO32_1, connection="26")
 DigitalOut("RF_Switch", parent_device=DIO32_1, connection="27")
 # DigitalOut("RF_DDS_Trigger", parent_device=DIO32_1, connection="28")
 DigitalOut("Trigger_Monitoring", parent_device=DIO32_1, connection="29")
@@ -84,14 +113,14 @@ DigitalOut("Switch_Imaging2_AOM", parent_device=DIO32_2, connection="4")
 # DigitalOut("Shutter_Absorption", parent_device=DIO32_2, connection="5")
 Shutter("Shutter_Absorption", parent_device=DIO32_2, connection="5", delay=(0, 0), open_state=0)
 # DigitalOut("", parent_device=DIO32_2, connection="6")
-# DigitalOut("", parent_device=DIO32_2, connection="7")
-# DigitalOut("", parent_device=DIO32_2, connection="8")
+Shutter("Shutter_Orca_2", parent_device=DIO32_2, connection="14", delay=(0,0), open_state=0)
+Shutter("Switch_Raman", parent_device=DIO32_2, connection="15", delay=(0,0), open_state=0)
+Shutter("Switch_Raman_Repumper", parent_device=DIO32_2, connection="16", delay=(0,0), open_state=0)
 # DigitalOut("", parent_device=DIO32_2, connection="9")
 # DigitalOut("", parent_device=DIO32_2, connection="10")
 # DigitalOut("", parent_device=DIO32_2, connection="11")
 # DigitalOut("", parent_device=DIO32_2, connection="12")
 # DigitalOut("", parent_device=DIO32_2, connection="13")
-# DigitalOut("", parent_device=DIO32_2, connection="14")
 # DigitalOut("", parent_device=DIO32_2, connection="15")
 # DigitalOut("", parent_device=DIO32_2, connection="16")
 # DigitalOut("", parent_device=DIO32_2, connection="17")
@@ -108,9 +137,9 @@ Shutter("Shutter_Shielding", parent_device=DIO32_2, connection="17", delay=(0,0)
 # DigitalOut("", parent_device=DIO32_2, connection="27")
 # DigitalOut("", parent_device=DIO32_2, connection="28")
 # DigitalOut("", parent_device=DIO32_2, connection="29")
-DigitalOut("Trigger_Rigol_Microwave", parent_device=DIO32_2, connection="29")
+# DigitalOut("Trigger_Rigol_Microwave", parent_device=DIO32_2, connection="29")
 # DigitalOut("Shutter_Nuvu", parent_device=DIO32_2, connection="31")
-Shutter("Shutter_Nuvu", parent_device=DIO32_2, connection="30", delay=(0, 0), open_state=0)
+Shutter("Shutter_Orca_1", parent_device=DIO32_2, connection="30", delay=(0, 0), open_state=0)
 DigitalOut("Switch_Microwave", parent_device=DIO32_2, connection="31")
 
 # Analog Outputs
@@ -129,11 +158,11 @@ ADwinAnalogOut("Coil_R2", parent_device=AO8_2, connection="3", limits=(0,10))
 ADwinAnalogOut("Mixer_HODT", parent_device=AO8_2, connection="4")
 ADwinAnalogOut("Mixer_VODT", parent_device=AO8_2, connection="5")
 ADwinAnalogOut("Mixer_Tweezer", parent_device=AO8_2, connection="6")
-ADwinAnalogOut("Mixer_Accordion", parent_device=AO8_2, connection="7")
-ADwinAnalogOut("AOUT_16", parent_device=AO8_2, connection="8")
+ADwinAnalogOut("Mixer_Raman", parent_device=AO8_2, connection="7")
+ADwinAnalogOut("Mixer_Raman_Repumper", parent_device=AO8_2, connection="8")
 
 # Analog Inputs
-AnalogIn("Photodiode_MOT2", parent_device=AI8_1, connection="1")
+AnalogIn("Photodiode_Raman_Repumper", parent_device=AI8_1, connection="1")
 AnalogIn("Photodiode_VODT", parent_device=AI8_1, connection="2", scale_factor=8)
 AnalogIn("Photodiode_Tweezer_Gain1", parent_device=AI8_1, connection="3")
 AnalogIn("Photodiode_HODT", parent_device=AI8_1, connection="4")
@@ -147,16 +176,25 @@ AnalogIn("Photodiode_MOT1_Gain1", parent_device=AI8_2, connection="2")
 AnalogIn("Photodiode_MOT3", parent_device=AI8_2, connection="3")
 AnalogIn("Photodiode_eHODT", parent_device=AI8_2, connection="4")
 AnalogIn("Photodiode_Shielding", parent_device=AI8_2, connection="5")
-AnalogIn("AIN_13", parent_device=AI8_2, connection="6")
+AnalogIn("Photodiode_Raman", parent_device=AI8_2, connection="6")
 AnalogIn("Photodiode_808_Tweezer_Gain1", parent_device=AI8_2, connection="7")
 AnalogIn("Photodiode_808_Tweezer_Gain50", parent_device=AI8_2, connection="8")
 #AnalogIn("AIN_16", parent_device=AI8_2, connection="8", scale_factor=8)
 
-Rigol("Trap_Modulation_Rigol", parent_device=DIO32_1, connection="30", device_address="10.14.1.9")
+Rigol("Trap_Modulation_Rigol", parent_device=DIO32_1, connection={1: "30"}, device_address="10.14.1.9")
+Rigol("Raman_Pulse_Rigol", parent_device=DIO32_2, connection={1: "29", 2: "27"}, device_address="10.14.1.12")
+Rigol("Flashing_Rigol", parent_device=DIO32_2, connection={1: "6", 2: "7"}, device_address="uc-hqa-rigol-07")
+
+PasquansLock("Imaging1_Lock", host='uc-hqa-raspberry-07', port=8000, parent_device=None, connection=None)
+PasquansLock("Imaging2_Lock", host='10.11.1.207', port=8000, parent_device=None, connection=None)
+
+import routines.experiment_blocks as experiment
 
 class Experiment_Parameters:
     def __init__(self):
         self.offset_field = 0
+        self.gradient_field_coil_l1 = 0
+        self.gradient_field_coil_r2 = 0
         
         self.tweezer_812_power = 0
         self.tweezer_812_pd_after_slm_gain1_unit_conversion = unitconversions.Photodiode(parameters={"offset": tweezer_812_pd_after_slm_gain1_offset, "slope": tweezer_812_pd_after_slm_gain1_slope})
@@ -198,7 +236,7 @@ if __name__ == '__main__':
 
     if use_hodt or use_vodt or use_tweezer:
         add_time_marker(t, "Start MOT Release")
-        t = experiment.release_recapture(t, parameters)
+        t = experiment.mot_release(t, parameters)
 
     t_hodt = t_vodt = t_tweezer = t_tweezer_812 = t
     if use_hodt or use_vodt or use_tweezer or use_tweezer_812:
@@ -215,7 +253,7 @@ if __name__ == '__main__':
         if use_tweezer_812:
             t = experiment.tweezer_812(t, parameters)
 
-    t = max(t, t_odt_prep)
+        t = max(t, t_odt_prep) + 1*us
     
 
     if do_tweezer_spilling:
@@ -229,13 +267,49 @@ if __name__ == '__main__':
         for i in range(spilling_812_repetitions):
             t = experiment.spilling_812(t, parameters)
 
+    if do_flashing:
+        t += flashing_delay
+
     if do_microwave_pulse:
         add_time_marker(t, "Start Microwave Pulse")
-        t = experiment.microwave(t, parameters)
+        experiment.microwave(t, parameters)
+
+    if do_raman_pulse:
+        add_time_marker(t, "Start Raman Pulse")
+        raman_end_time = experiment.raman(t, parameters)
+        if raman_start_tof_after_raman:
+            t = raman_end_time
+
+
+
+    if flashing_turn_off_traps:
+        Shutter_HODT.close(t)
+        Mixer_HODT.set_PID(t, None)
+        Mixer_HODT.constant(t, 0)
+        Mixer_HODT.constant(t + shutter_delay, hodt_power_heating)
+        
+        Shutter_VODT.close(t)
+        Mixer_VODT.set_PID(t, None, set_output=0)
+        Mixer_VODT.constant(t + shutter_delay, vodt_power_heating)
+        
+        Shutter_Tweezer.close(t)
+        Mixer_Tweezer.set_PID(t, None, set_output=0)
+        Mixer_Tweezer.constant(t + shutter_delay, tweezer_power_heating)
+        
+        Shutter_808.close(t+10*ms)
+        Mixer_808_Tweezer.set_PID(t, None, set_output=0)
+        Mixer_808_Tweezer.constant(t + shutter_delay, tweezer_812_power_heating)
+        
+        Shutter_Shielding.close(t)
+        Mixer_808_Shielding.set_PID(t, None)
+        Mixer_808_Shielding.constant(t + shutter_delay, 4)
+
+        
+
         
     if do_flashing:
+        t += flashing_time_of_flight
         add_time_marker(t, "Start Flashing")
-        t += flashing_delay
         t = experiment.flashing(t, parameters)
         
     if measure_tweezer_trap_frequencies:
@@ -310,21 +384,18 @@ if __name__ == '__main__':
             Mixer_808_Tweezer.constant(t, parameters.tweezer_812_pd_after_slm_gain50_unit_conversion.uW_to_base(parameters.tweezer_812_power))
         
         t = experiment.spilling_812(t, parameters)
-        
-        
     
 
-    if use_mot_compression:
-        t += mot_recapture_delay
-        add_time_marker(t, "Start MOT Recapture")
-        # t = experiment.release_recapture_2(t, parameters)
-        t = experiment.mot_recapture(t, parameters)
 
     if take_mot_image:
         MOT_Counting.expose(t + imag_odt_start, trigger_duration = 5*ms, name = 'MOT_Counting')
         t += 200 * ms
 
     if take_cmot_image:
+        if use_mot_compression and use_hodt:
+            t += mot_recapture_delay
+            add_time_marker(t, "Start MOT Recapture")
+            t = experiment.mot_recapture(t, parameters)
         add_time_marker(t, "Start MOT Image")
         t = experiment.odt_imaging(t, parameters)
 
@@ -337,22 +408,26 @@ if __name__ == '__main__':
         LEM_Coil_R1_plus_L2.acquire('LEM_Coil_R1_plus_L2', 10*ms, t)
 
     if take_photodiode_traces:
-        Photodiode_MOT2.acquire('Photodiode_MOT2', 10*ms, t)
+        # Photodiode_MOT2.acquire('Photodiode_MOT2', 10*ms, t)
         Photodiode_VODT.acquire('Photodiode_VODT', 10*ms, t)
         # Photodiode_Tweezer_Gain1.acquire('Photodiode_Tweezer_Gain1', 10*ms, t)
         # Photodiode_HODT.acquire('Photodiode_HODT', 10*ms, t)
         Photodiode_Tweezer_Gain1.acquire('Photodiode_Tweezer_Gain1', 10*ms, t)
         Photodiode_Tweezer_Gain50.acquire('Photodiode_Tweezer_Gain50', 10*ms, t)
-        # Photodiode_MOT1_Gain1.acquire('Photodiode_MOT1_Gain1', 10*ms, t)
-        Photodiode_MOT3.acquire('Photodiode_MOT3', 10*ms, t)
+        Photodiode_MOT1_Gain1.acquire('Photodiode_MOT1_Gain1', 10*ms, t)
+        #Photodiode_MOT3.acquire('Photodiode_MOT3', 10*ms, t)
         # Photodiode_eHODT.acquire('Photodiode_eHODT', 10*ms, t)
         # Photodiode_Shielding.acquire('Photodiode_Shielding', 10*ms, t)
         Photodiode_HODT.acquire('Photodiode_HODT', 10*ms, t)
-    
-    if take_812_traces:
-        Photodiode_808_Tweezer_Gain1.acquire('Photodiode_808_Tweezer_Gain1', 10*ms, t)
-        Photodiode_808_Tweezer_Before_SLM_Gain1.acquire('Photodiode_808_Tweezer_Before_SLM_Gain1', 10*ms, t)
-        Photodiode_808_Tweezer_Gain50.acquire('Photodiode_808_Tweezer_Gain50', 10*ms, t)
-        Photodiode_Shielding.acquire('Photodiode_Shielding', 10*ms, t)
 
-    stop(t + 100 * us)
+        if do_raman_pulse:
+            Photodiode_Raman.acquire('Photodiode_Raman', 10*ms, t)
+            Photodiode_Raman_Repumper.acquire('Photodiode_Raman_Repumper', 10*ms, t)
+    
+        if use_tweezer_812:
+            Photodiode_808_Tweezer_Gain1.acquire('Photodiode_808_Tweezer_Gain1', 10*ms, t)
+            Photodiode_808_Tweezer_Before_SLM_Gain1.acquire('Photodiode_808_Tweezer_Before_SLM_Gain1', 10*ms, t)
+            Photodiode_808_Tweezer_Gain50.acquire('Photodiode_808_Tweezer_Gain50', 10*ms, t)
+            Photodiode_Shielding.acquire('Photodiode_Shielding', 10*ms, t)
+
+    stop(t + 100 * us, target_cycle_time=experiment_cycle_time, cycle_time_delay_after_programming=False)
