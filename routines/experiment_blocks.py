@@ -693,8 +693,8 @@ def flashing(t, parameters):
     Switch_Imaging2_AOM.go_low(t - 2*shutter_delay)
     
     # Open imaging shutters
-    Shutter_Imaging1.open(t - shutter_delay)
-    Shutter_Imaging2.open(t - shutter_delay)
+    Shutter_Imaging1.open(t - 5.5*ms)
+    Shutter_Imaging2.open(t - 5.5*ms)
 
     Shutter_Orca_1.open(t - 500*ms)
     Shutter_Orca_2.open(t - 13*ms)
