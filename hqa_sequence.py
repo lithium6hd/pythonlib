@@ -5,7 +5,8 @@ from user_devices.ADwinProII.labscript_devices import ADwinProII
 from user_devices.ADwinProII.labscript_devices_ADwin_modules import ADwinAI8,ADwinAO8,ADwinDIO32
 from user_devices.DDS_AS065.labscript_devices import DDS_AS065
 from labscript_devices.IMAQdxCamera.labscript_devices import IMAQdxCamera
-from user_devices.NuvuCamera.labscript_devices import NuvuCamera
+from user_devices.AravisCamera.labscript_devices import AravisCamera
+# from user_devices.NuvuCamera.labscript_devices import NuvuCamera
 from user_devices.DCAMCamera.labscript_devices import DCAMCamera
 from user_devices.StaticLV2SLM.labscript_devices import StaticSLM
 from user_devices.Rigol_DG4000.labscript_devices import Rigol
@@ -31,7 +32,9 @@ DDS_AS065("DDS_RF", parent_device=DIO32_1, connection="28", device_address="10.1
 #RFSoC4x2("rfsoc", parent_device=DIO32_2, connection="28", server_host="10.14.1.26", server_port=8000)
 #RFSoCChannel("MW_RFSoC", parent_device=rfsoc, connection="DAC_A")
 
-IMAQdxCamera("MOT_Counting", parent_device=DIO32_1, connection="21", serial_number="1E1001551991", camera_attributes={'AcquisitionControl::ExposureAuto': 'Off', 'AcquisitionControl::ExposureTime': mot_counting_exposure_duration_connection_table, 'AnalogControl::GainAuto': 'Off', 'AnalogControl::Gain': 0, 'AcquisitionControl::TriggerMode': 'On', 'AcquisitionControl::TriggerActivation': 'RisingEdge', "ImageFormatControl::PixelFormat": "Mono16", "ImageFormatControl::Width": image_roi_width, "ImageFormatControl::Height":image_roi_height, "ImageFormatControl::OffsetX": image_roi_offset_x, "ImageFormatControl::OffsetY": image_roi_offset_y}, orientation="PoC6", exception_on_failed_shot=False) # Install NI package manager and then NI-Vision software
+AravisCamera("MOT_Counting", parent_device=DIO32_1, connection="21", serial_number="01551991", camera_attributes={'ExposureAuto': 'Off', 'ExposureTime': mot_counting_exposure_duration_connection_table, 'GainAuto': 'Off', 'Gain': mot_counting_camera_gain, 'TriggerMode': 'On', 'TriggerActivation': 'RisingEdge', "PixelFormat": "Mono16", "Width": image_roi_width, "Height":image_roi_height, "OffsetX": image_roi_offset_x, "OffsetY": image_roi_offset_y}, orientation="PoC6", exception_on_failed_shot=False)
+AravisCamera("Side_Imaging", parent_device=DIO32_2, connection="8", serial_number="0174264D", camera_attributes={'AdcBitDepth': 'Bit12', 'ExposureAuto': 'Off', 'ExposureTime': side_imaging_camera_exposure_duration, 'GainAuto': 'Off', 'Gain': side_imaging_camera_gain, 'GammaEnable': False, 'BlackLevel': 10, 'SensorShutterMode': 'GlobalReset', 'TriggerSource': 'Line0', 'TriggerActivation': 'RisingEdge', 'TriggerMode': 'On', "PixelFormat": "Mono16", "Width": side_imaging_roi_width, "Height":side_imaging_roi_height, "OffsetX": side_imaging_roi_offset_x, "OffsetY": side_imaging_roi_offset_y}, orientation="PoC2", exception_on_failed_shot=False)
+# IMAQdxCamera("MOT_Counting", parent_device=DIO32_1, connection="21", serial_number="1E1001551991", camera_attributes={'AcquisitionControl::ExposureAuto': 'Off', 'AcquisitionControl::ExposureTime': mot_counting_exposure_duration_connection_table, 'AnalogControl::GainAuto': 'Off', 'AnalogControl::Gain': 0, 'AcquisitionControl::TriggerMode': 'On', 'AcquisitionControl::TriggerActivation': 'RisingEdge', "ImageFormatControl::PixelFormat": "Mono16", "ImageFormatControl::Width": image_roi_width, "ImageFormatControl::Height":image_roi_height, "ImageFormatControl::OffsetX": image_roi_offset_x, "ImageFormatControl::OffsetY": image_roi_offset_y}, orientation="PoC6", exception_on_failed_shot=False) # Install NI package manager and then NI-Vision software
 # 'AcquisitionControl::FrameRateAuto': 'Off',
 DCAMCamera("Orca", parent_device=DIO32_1, connection="26", serial_number="000105", pixel_size=[1.0, 1.0], camera_attributes={'READOUT SPEED': 1.0, 'TRIGGER SOURCE': 2.0, 'EXPOSURE TIME': orca_exposure_time, 'SUBARRAY HPOS': orca_record_roi_offset[0], 'SUBARRAY HSIZE': orca_record_roi_size[0], 'SUBARRAY VPOS': orca_record_roi_offset[1], 'SUBARRAY VSIZE': orca_record_roi_size[1],  'SUBARRAY MODE': 2.0})
 # NuvuCamera("Nuvu", parent_device=DIO32_2, connection="14", serial_number="16593063", camera_attributes={"exposure_time":nuvu_exposure_time, "emccd_gain":nuvu_emccd_gain, "trigger_mode":1, "shutter_mode":2, "timeout": 10000}, exception_on_failed_shot=False)
@@ -176,19 +179,21 @@ AnalogIn("Photodiode_MOT1_Gain1", parent_device=AI8_2, connection="2")
 AnalogIn("Photodiode_MOT3", parent_device=AI8_2, connection="3")
 AnalogIn("Photodiode_eHODT", parent_device=AI8_2, connection="4")
 AnalogIn("Photodiode_Shielding", parent_device=AI8_2, connection="5")
-AnalogIn("Photodiode_Raman", parent_device=AI8_2, connection="6")
+AnalogIn("Photodiode_Flashing", parent_device=AI8_2, connection="6", scale_factor=4)
 AnalogIn("Photodiode_808_Tweezer_Gain1", parent_device=AI8_2, connection="7")
 AnalogIn("Photodiode_808_Tweezer_Gain50", parent_device=AI8_2, connection="8")
 #AnalogIn("AIN_16", parent_device=AI8_2, connection="8", scale_factor=8)
 
-Rigol("Trap_Modulation_Rigol", parent_device=DIO32_1, connection={1: "30"}, device_address="10.14.1.9")
+Rigol("Trap_Modulation_Rigol", parent_device=DIO32_1, connection={2: "30"}, device_address="10.14.1.9")
 Rigol("Raman_Pulse_Rigol", parent_device=DIO32_2, connection={1: "29", 2: "27"}, device_address="10.14.1.12")
-Rigol("Flashing_Rigol", parent_device=DIO32_2, connection={1: "6", 2: "7"}, device_address="uc-hqa-rigol-07")
+Rigol("Flashing_Rigol", parent_device=DIO32_2, connection={1: "6", 2: "7"}, device_address="uc-hqa-rigol-07", trigger_duration=1*us)
+Rigol("Flashing_AOM_Rigol", parent_device=None, connection=None, device_address='uc-hqa-rigol-08')
 
 PasquansLock("Imaging1_Lock", host='uc-hqa-raspberry-07', port=8000, parent_device=None, connection=None)
 PasquansLock("Imaging2_Lock", host='10.11.1.207', port=8000, parent_device=None, connection=None)
 
 import routines.experiment_blocks as experiment
+import routines.shielding_measurement as shielding_measurement
 
 class Experiment_Parameters:
     def __init__(self):
@@ -212,6 +217,8 @@ class Experiment_Parameters:
         self.tweezer_pd_gain1_unit_conversion = unitconversions.Photodiode(parameters={"offset": tweezer_pd_gain1_offset, "slope": tweezer_pd_gain1_slope})
         self.tweezer_pd_gain50_unit_conversion = unitconversions.Photodiode(parameters={"offset": tweezer_pd_gain50_offset, "slope": tweezer_pd_gain50_slope})
 
+        self.rf_amplitude_conversion = unitconversions.RFAmplitude()
+
 
 if __name__ == '__main__':
     # devices = devices.Devices()
@@ -233,10 +240,13 @@ if __name__ == '__main__':
 
         add_time_marker(t, "Start MOT Compression")
         t = experiment.mot_compression(t, parameters)
+        # Side_Imaging.expose(t - side_imaging_camera_delay-5*ms, trigger_duration = 5*us, name = 'Side_Image')
+        # MOT_Counting.expose(t - mot_camera_delay - 5*ms, trigger_duration = 5*ms, name = 'MOT_Counting')
 
     if use_hodt or use_vodt or use_tweezer:
         add_time_marker(t, "Start MOT Release")
         t = experiment.mot_release(t, parameters)
+
 
     t_hodt = t_vodt = t_tweezer = t_tweezer_812 = t
     if use_hodt or use_vodt or use_tweezer or use_tweezer_812:
@@ -267,8 +277,17 @@ if __name__ == '__main__':
         for i in range(spilling_812_repetitions):
             t = experiment.spilling_812(t, parameters)
 
+    if do_tweezer_812_modulation:
+        add_time_marker(t, "Tweezer 812 Modulation")
+        t = experiment.tweezer_812_modulation(t, parameters)
+        t = experiment.spilling_812(t, parameters)
+
     if do_flashing:
         t += flashing_delay
+
+    if do_tweezer_shielding_fidelity_measurement:
+        add_time_marker(t, "Tweezer Shielding Fidelity Measurement")
+        t = shielding_measurement.tweezer_shielding_fidelity_measurement(t, parameters)
 
     if do_microwave_pulse:
         add_time_marker(t, "Start Microwave Pulse")
@@ -285,7 +304,7 @@ if __name__ == '__main__':
     if flashing_turn_off_traps:
         Shutter_HODT.close(t)
         Mixer_HODT.set_PID(t, None)
-        Mixer_HODT.constant(t, 0)
+        Mixer_HODT.constant(t-1*us, 0)
         Mixer_HODT.constant(t + shutter_delay, hodt_power_heating)
         
         Shutter_VODT.close(t)
@@ -311,6 +330,10 @@ if __name__ == '__main__':
         t += flashing_time_of_flight
         add_time_marker(t, "Start Flashing")
         t = experiment.flashing(t, parameters)
+
+    if do_scattering_rate_measurement:
+        add_time_marker(t, "Scattering rate measurement")
+        t = experiment.measure_scattering_rate(t, parameters)
         
     if measure_tweezer_trap_frequencies:
         ######################################################################################
@@ -388,6 +411,7 @@ if __name__ == '__main__':
 
 
     if take_mot_image:
+        add_time_marker(t, "Start MOT Image")
         MOT_Counting.expose(t + imag_odt_start, trigger_duration = 5*ms, name = 'MOT_Counting')
         t += 200 * ms
 

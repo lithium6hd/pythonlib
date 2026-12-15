@@ -82,8 +82,8 @@ def initialize(t, parameters):
     
     Mixer_808_Shielding.init_PID(Photodiode_Shielding, P=pid_shielding_808_p, I=pid_shielding_808_i, D=pid_shielding_808_d)
 
-    Mixer_Raman.init_PID(Photodiode_Raman, P=pid_raman_p, I=pid_raman_i, D=pid_raman_d)
-    Mixer_Raman_Repumper.init_PID(Photodiode_Raman_Repumper, P=pid_raman_repump_p, I=pid_raman_repump_i, D=pid_raman_repump_d)
+    # Mixer_Raman.init_PID(Photodiode_Raman, P=pid_raman_p, I=pid_raman_i, D=pid_raman_d)
+    # Mixer_Raman_Repumper.init_PID(Photodiode_Raman_Repumper, P=pid_raman_repump_p, I=pid_raman_repump_i, D=pid_raman_repump_d)
     
     # =========================================================================
     # Activate PIDs at time t=0
@@ -103,7 +103,7 @@ def initialize(t, parameters):
     Coil_R1_plus_L2.constant(t, 0)
     Coil_L1.ramp(t, initialize_time, 0, coil_load_l1_gradient, adwin_ramp_sampling_rate)
     Coil_R2.ramp(t, initialize_time, 0, coil_load_r2_gradient, adwin_ramp_sampling_rate)
-    Mixer_HODT.constant(t, 0)
+    Mixer_HODT.constant(t, hodt_power_heating)
     
     # =========================================================================
     # Setup SLM
@@ -170,7 +170,7 @@ def mot_compression(t, parameters):
     
     t += compression_cooler_hold_duration
 
-    Mixer_Repump.constant(t, 0)
+    Mixer_Cooler.constant(t, 0) # Changed this from Repumper to Cooler
     
     # Mixer_Repump.constant(t, comp_repump_power_start)
     # Mixer_Cooler.constant(t, comp_cooler_power_start)
@@ -238,6 +238,8 @@ def mot_recapture(t, parameters):
                 0,
                 recapture_coil_r2,
                 adwin_ramp_sampling_rate)
+    parameters.gradient_field_coil_l1 = recapture_coil_l1
+    parameters.gradient_field_coil_r2 = recapture_coil_r2
     
     t += recapture_mot_light_delay
     
@@ -272,6 +274,8 @@ def mot_recapture(t, parameters):
                     recapture_coil_r2,
                     imag_odt_coil4,
                     adwin_ramp_sampling_rate)
+    parameters.gradient_field_coil_l1 = imag_odt_coil1
+    parameters.gradient_field_coil_r2 = imag_odt_coil4
     
     t += recapture_mot_light_delay
     
@@ -410,6 +414,8 @@ def release_recapture_2(t, parameters):
                  recapture_coil4_load,
                  recapture_coil4_imag,
                  adwin_ramp_sampling_rate)
+    parameters.gradient_field_coil_l1 = recapture_coil1_imag
+    parameters.gradient_field_coil_r2 = recapture_coil4_imag
     
     # Mixer_808_Tweezer.set_PID(t, None, set_output=0)
     # Mixer_808_Tweezer.constant(t, 0)
@@ -439,6 +445,8 @@ def mot_imaging(t, parameters):
     parameters.offset_field = imag_mot_coil23
     Coil_L1.ramp(t + imag_mot_coil1_start, 0.01*ms, 0, imag_mot_coil1, adwin_ramp_sampling_rate)
     Coil_R2.ramp(t + imag_mot_coil1_start, 0.01*ms, 0, imag_mot_coil4, adwin_ramp_sampling_rate)
+    parameters.gradient_field_coil_l1 = imag_mot_coil1
+    parameters.gradient_field_coil_r2 = imag_mot_coil4
     
     # Letzte Aktion: Trigger_Camera.go_low bei t + imag_mot_start + 30*ms
     return t + imag_mot_start + 30*ms
@@ -449,7 +457,9 @@ def mot_imaging(t, parameters):
 def odt_imaging(t, parameters):
     """ODT Imaging sequence"""
     
-    MOT_Counting.expose(t + imag_odt_start, trigger_duration = 5*ms, name = 'MOT_Counting')
+    MOT_Counting.expose(t + imag_odt_start, trigger_duration = 5*us, name = 'MOT_Counting')
+    # Side_Imaging.expose(t + imag_odt_start - side_imaging_camera_delay, trigger_duration = 5*us, name = 'Side_Image')
+        
     
     Shutter_Cooler.go_low(t + imag_odt_shutter_cooler)
     Shutter_Repump.go_low(t + imag_odt_shutter_repump)
@@ -474,15 +484,17 @@ def odt_imaging(t, parameters):
     parameters.offset_field = imag_odt_coil23
     Coil_R2.constant(t + imag_odt_coil4_start, imag_odt_coil4)
     
-    Coil_L1.constant(t + imag_odt_start + svodt, 0)
-    Coil_R2.constant(t + imag_odt_start + svodt, 0)
+    Coil_L1.constant(t + imag_odt_start + svodt + mot_camera_delay, 0)
+    Coil_R2.constant(t + imag_odt_start + svodt + mot_camera_delay, 0)
+    Mixer_Repump.constant(t + imag_odt_start + svodt + mot_camera_delay, 0)
+    Mixer_Cooler.constant(t + imag_odt_start + svodt + mot_camera_delay, 0)
     
     # Deactivate Tweezer PID before setting to zero
     Mixer_Tweezer.set_PID(t, None, set_output=0)
     # Mixer_Tweezer.constant(t, 0)
     
     # Letzte Aktion: Coil_L1/R2.constant bei t + imag_odt_start + svodt
-    return t + imag_odt_start + svodt
+    return t + imag_odt_start + svodt + 100 * ms
 
 # =============================================================================
 # Block 8: ODT Insitu
@@ -525,7 +537,6 @@ def reset(t, parameters):
     
     t_max = t
     
-    Shutter_808.close(t)
     Shutter_VODT.close(t)
     Shutter_eHODT.close(t)
     Shutter_Imaging1.close(t)
@@ -533,6 +544,7 @@ def reset(t, parameters):
     
     if use_hodt:
         Shutter_HODT.open(t-shutter_delay)
+        Mixer_HODT.set_PID(t-shutter_delay, None)
         Mixer_HODT.constant(t-shutter_delay, 0)
         Mixer_HODT.set_PID(t, Photodiode_HODT)
         Mixer_HODT.constant(t, hodt_logging_power)
@@ -553,8 +565,6 @@ def reset(t, parameters):
         Shutter_Tweezer.open(t-shutter_delay)
         Mixer_Tweezer.set_PID(t, Photodiode_Tweezer_Gain50)
         Mixer_Tweezer.constant(t, parameters.tweezer_pd_gain50_unit_conversion.uW_to_base(tweezer_logging_power))
-        Trigger_Monitoring.go_high(t + 1*ms)
-        Trigger_Monitoring.go_low(t + 1*ms + 0.01*ms)
         Mixer_Tweezer.set_PID(t + tweezer_logging_exposure, None)
         Mixer_Tweezer.constant(t + tweezer_logging_exposure, 0)
         Shutter_Tweezer.close(t + tweezer_logging_exposure)
@@ -565,6 +575,26 @@ def reset(t, parameters):
         Mixer_Tweezer.set_PID(t + shutter_delay, None)
         Mixer_Tweezer.constant(t + shutter_delay, tweezer_power_heating)
         t_max = max(t_max, t + shutter_delay)
+    if use_tweezer_812:
+        Mixer_808_Tweezer.constant(t-shutter_delay, 0)
+        Shutter_808.open(t-shutter_delay)
+        Mixer_808_Tweezer.set_PID(t, Photodiode_808_Tweezer_Gain50)
+        Mixer_808_Tweezer.constant(t, parameters.tweezer_812_pd_after_slm_gain50_unit_conversion.uW_to_base(tweezer_812_logging_power))
+        Mixer_808_Tweezer.set_PID(t + tweezer_logging_exposure, None)
+        Mixer_808_Tweezer.constant(t + tweezer_logging_exposure, 0)
+        Shutter_808.close(t + tweezer_logging_exposure)
+        Mixer_808_Tweezer.constant(t + tweezer_logging_exposure + shutter_delay, tweezer_812_power_heating)
+        t_max = max(t_max, t + tweezer_logging_exposure + shutter_delay)
+    else:
+        Shutter_808.close(t)
+        Mixer_808_Tweezer.set_PID(t + shutter_delay, None)
+        Mixer_808_Tweezer.constant(t + shutter_delay, tweezer_812_power_heating)
+        t_max = max(t_max, t + shutter_delay)
+    
+    # Single shared monitoring trigger for whichever tweezers are on
+    if use_tweezer or use_tweezer_812:
+        Trigger_Monitoring.go_high(t + 1*ms)
+        Trigger_Monitoring.go_low(t + 1*ms + 0.01*ms)
     
     Switch_Imaging1_AOM.go_high(t)
     Switch_Imaging2_AOM.go_high(t)
@@ -600,7 +630,7 @@ def reset(t, parameters):
     Mixer_Repump.constant(t, power_repump_load)
     
     Trigger_MOT_Logging.go_high(t)
-    Trigger_MOT_Logging.go_low(t + 0.01*ms)
+    Trigger_MOT_Logging.go_low(t + 0.5*ms)
     
     
     # Deactivate all ODT/Tweezer PIDs in reset
@@ -656,19 +686,22 @@ def shooting(t, parameters, imaging1=False, imaging2=False):
 
 
 def flashing(t, parameters):
+    Flashing_AOM_Rigol.set_channel(1, waveform='SIN', freq=80*MHz, amp=parameters.rf_amplitude_conversion.dbm_to_vpp(flashing_beam_1_power), impedance='50')
+    Flashing_AOM_Rigol.set_channel(2, waveform='SIN', freq=80*MHz, amp=parameters.rf_amplitude_conversion.dbm_to_vpp(flashing_beam_2_power), impedance='50')
     
     # Ramp offset field to flashing magnetic field
-    if flashing_offset_field != parameters.offset_field:
+    if flashing_offset_field != parameters.offset_field or parameters.gradient_field_coil_l1 != flashing_magnetic_field_gradient_coil_l1:
+        # t += 10*ms
         Coil_L1.customramp(t - flashing_magnetic_field_ramp_duration - flashing_magnetic_field_ramp_hold_duration,
                      flashing_magnetic_field_ramp_duration, 
                      quintic_smoothstep,
-                     odt_prep_gradient_coil_l1, 
+                     parameters.gradient_field_coil_l1, 
                      flashing_magnetic_field_gradient_coil_l1, 
                      samplerate = adwin_ramp_sampling_rate)
         Coil_R2.customramp(t - flashing_magnetic_field_ramp_duration - flashing_magnetic_field_ramp_hold_duration,
                      flashing_magnetic_field_ramp_duration,
                      quintic_smoothstep,
-                     odt_prep_gradient_coil_r2,
+                     parameters.gradient_field_coil_r2,
                      flashing_magnetic_field_gradient_coil_r2,
                      samplerate = adwin_ramp_sampling_rate)
         Coil_R1_plus_L2.customramp(t - flashing_magnetic_field_ramp_duration - flashing_magnetic_field_ramp_hold_duration,
@@ -678,6 +711,9 @@ def flashing(t, parameters):
                             flashing_offset_field * shutoff,
                             samplerate = adwin_ramp_sampling_rate, units='G')
         parameters.offset_field = flashing_offset_field * shutoff
+        parameters.gradient_field_coil_l1 = flashing_magnetic_field_gradient_coil_l1
+        parameters.gradient_field_coil_r2 = flashing_magnetic_field_gradient_coil_r2
+        # t+=50*ms
 
     if flashing_ramp_up_tweezer:
         Mixer_Tweezer.set_PID(t - flashing_tweezer_ramp_duration, Photodiode_Tweezer_Gain1, set_output='last')
@@ -704,16 +740,30 @@ def flashing(t, parameters):
     Flashing_Rigol.sync_phase()
 
     Orca.expose(t-orca_trigger_delay, trigger_duration=1*us, name="Orca_Image")
+    # Side_Imaging.expose(t - side_imaging_camera_delay, trigger_duration = 5*us, name = 'Side_Image')
+    # MOT_Counting.expose(t - mot_camera_delay, trigger_duration = 5*ms, name = 'MOT_Counting')
     # Flashing pulse
-    Switch_Imaging1_AOM.go_high(t-0.5*us)
-    Switch_Imaging2_AOM.go_high(t-0.5*us)
+
+    Photodiode_Flashing.acquire('Flashing', t-1*ms, t+flashing_duration+1*ms)
+
+    Switch_Imaging1_AOM.go_high(t)
+    Switch_Imaging2_AOM.go_high(t)
     #Flashing_Rigol.set_burst(t-0.0*us, channel=1, mode='GAT', duration=flashing_duration, start_phase=flashing_laser1_starting_phase)
     #Flashing_Rigol.set_burst(t-0.0*us, channel=2, mode='GAT', duration=flashing_duration, start_phase=flashing_laser2_starting_phase)
-    Flashing_Rigol.set_burst(t, channel=1, mode='TRIG', ncycles=int(flashing_duration*flashing_pulse_frequency), start_phase=flashing_laser1_starting_phase, delay=flashing_laser1_delay_fraction/flashing_pulse_frequency)
-    Flashing_Rigol.set_burst(t, channel=2, mode='TRIG', ncycles=int(flashing_duration*flashing_pulse_frequency), start_phase=flashing_laser2_starting_phase, delay=0.0*us)
-    t += flashing_duration
-    Switch_Imaging1_AOM.go_low(t+0.5*us)
-    Switch_Imaging2_AOM.go_low(t+0.5*us)
+    # Delay channel 2 by a fraction of the pulse period relative to channel 1 (e.g. 1/2 -> half a period).
+    # The two channels have a fixed intrinsic timing offset (ch2 output lags ch1 by ~200 ns for simultaneous
+    # triggers), which is compensated here so the fraction is frequency independent. Burst delays must be
+    # non-negative, so whichever channel has to start later gets the delay. No wrapping modulo the period,
+    # otherwise one channel would pulse twice before the other one starts.
+    flashing_ch2_intrinsic_lag = 200*ns
+    flashing_relative_delay = flashing_laser1_delay_fraction/flashing_pulse_frequency - flashing_ch2_intrinsic_lag
+    flashing_ch1_delay = max(0.0, -flashing_relative_delay)
+    flashing_ch2_delay = max(0.0, flashing_relative_delay)
+    Flashing_Rigol.set_burst(t, channel=1, mode='TRIG', ncycles=int(flashing_duration*flashing_pulse_frequency), start_phase=flashing_laser1_starting_phase, delay=flashing_ch1_delay)
+    Flashing_Rigol.set_burst(t, channel=2, mode='TRIG', ncycles=int(flashing_duration*flashing_pulse_frequency), start_phase=flashing_laser2_starting_phase, delay=flashing_ch2_delay)
+    t += flashing_duration + 1*us
+    Switch_Imaging1_AOM.go_low(t)
+    Switch_Imaging2_AOM.go_low(t)
     
     # Close imaging shutters after flashing
     Shutter_Imaging1.close(t)
@@ -726,7 +776,69 @@ def flashing(t, parameters):
     Switch_Imaging1_AOM.go_high(t + shutter_delay)
     Switch_Imaging2_AOM.go_high(t + shutter_delay)
 
-    return t + 20*ms
+    return t
+
+def measure_scattering_rate(t, parameters):
+
+    if flashing_offset_field != parameters.offset_field or odt_prep_gradient_coil_l1 != flashing_magnetic_field_gradient_coil_l1:
+            Coil_L1.customramp(t - flashing_magnetic_field_ramp_duration - flashing_magnetic_field_ramp_hold_duration,
+                         flashing_magnetic_field_ramp_duration, 
+                         quintic_smoothstep,
+                         odt_prep_gradient_coil_l1, 
+                         flashing_magnetic_field_gradient_coil_l1, 
+                         samplerate = adwin_ramp_sampling_rate)
+            Coil_R2.customramp(t - flashing_magnetic_field_ramp_duration - flashing_magnetic_field_ramp_hold_duration,
+                         flashing_magnetic_field_ramp_duration,
+                         quintic_smoothstep,
+                         odt_prep_gradient_coil_r2,
+                         flashing_magnetic_field_gradient_coil_r2,
+                         samplerate = adwin_ramp_sampling_rate)
+            Coil_R1_plus_L2.customramp(t - flashing_magnetic_field_ramp_duration - flashing_magnetic_field_ramp_hold_duration,
+                                flashing_magnetic_field_ramp_duration,
+                                quintic_smoothstep,
+                                parameters.offset_field,
+                                flashing_offset_field * shutoff,
+                                samplerate = adwin_ramp_sampling_rate, units='G')
+            parameters.offset_field = flashing_offset_field * shutoff
+
+    Switch_Imaging1_AOM.go_low(t - 2*shutter_delay)
+
+    Shutter_Imaging1.open(t - 5.5*ms)
+
+    Shutter_Orca_1.open(t - 500 * ms)
+    Shutter_Orca_2.open(t - 13 * ms)
+
+    Flashing_Rigol.set_channel(channel=scattering_rate_axis, waveform='SQU', freq=flashing_pulse_frequency, amp=5, offset=2.5, duty_cycle=flashing_duty_cycle, impedance='INF')
+    # Flashing_Rigol.set_channel(channel=2, waveform='SQU', freq=flashing_pulse_frequency, amp=5, offset=2.5, duty_cycle=flashing_duty_cycle, impedance='INF')
+    # Flashing_Rigol.sync_phase()
+
+    Orca.expose(t-orca_trigger_delay, trigger_duration=1*us, name="Orca_Image")
+
+    Switch_Imaging1_AOM.go_high(t)
+
+    if scattering_rate_axis == 2:
+        Flashing_Rigol_ch1_trigger.trigger(t, duration = 1*us)
+    Flashing_Rigol.set_burst(t, channel=scattering_rate_axis, mode='TRIG', ncycles=1, start_phase=180, delay=0)
+
+    t += scattering_rate_tof + 1/flashing_pulse_frequency
+
+    if scattering_rate_axis == 2:
+            Flashing_Rigol_ch1_trigger.trigger(t, duration = 1*us)
+    Flashing_Rigol.set_burst(t, channel=scattering_rate_axis, mode='TRIG', ncycles=1, start_phase=180, delay=0)
+
+    t += 1/flashing_pulse_frequency
+
+    Switch_Imaging1_AOM.go_low(t)
+
+    Shutter_Imaging1.close(t)
+    Shutter_Orca_1.close(t-7*ms)
+    Shutter_Orca_2.close(t+100*ms)
+
+    Switch_Imaging1_AOM.go_high(t+shutter_delay)
+
+    
+
+    return t
 
 def dark_spot_odt(t, parameters):
     
@@ -784,7 +896,7 @@ def hodt(t, parameters, t_odt_prep):
     
     t += hodt_start_delay
     
-    # Mixer_HODT.constant(t - 2*shutter_delay, 0)
+    Mixer_HODT.constant(t - 2*shutter_delay, 0)
     Shutter_HODT.open(t - shutter_delay)
     
     Mixer_HODT.set_PID(t, Photodiode_HODT)
@@ -1317,6 +1429,10 @@ def spilling(t, parameters):
 
     initial_gradient_l1 = parameters.gradient_field_coil_l1
     initial_gradient_r2 = parameters.gradient_field_coil_r2
+
+    if parameters.gradient_field_coil_l1 == 0 and parameters.gradient_field_coil_r2 == 0:
+        Switch_Coil_L1.go_high(t)
+        Switch_Coil_R2.go_high(t)
     
     Coil_L1.customramp(t, spilling_coil_ramp_duration, quintic_smoothstep, parameters.gradient_field_coil_l1, spilling_field_gradient, samplerate=adwin_ramp_sampling_rate)
     Coil_R2.customramp(t, spilling_coil_ramp_duration, quintic_smoothstep, parameters.gradient_field_coil_r2, spilling_field_gradient, samplerate=adwin_ramp_sampling_rate)
@@ -1347,6 +1463,8 @@ def spilling(t, parameters):
     
     Coil_L1.customramp(t, spilling_coil_ramp_duration, quintic_smoothstep, spilling_field_gradient, initial_gradient_l1, samplerate=adwin_ramp_sampling_rate)
     Coil_R2.customramp(t, spilling_coil_ramp_duration, quintic_smoothstep, spilling_field_gradient, initial_gradient_r2, samplerate=adwin_ramp_sampling_rate)
+    parameters.gradient_field_coil_l1 = initial_gradient_l1
+    parameters.gradient_field_coil_r2 = initial_gradient_r2
     t += spilling_coil_ramp_duration + 5 * ms
     # Switch_Coil_R2.go_low(t)
     # Switch_Coil_L1.go_low(t)
@@ -1369,36 +1487,78 @@ def spilling(t, parameters):
     return t
 
 def spilling_812(t, parameters):
-    
-    # Ramp magnetic field to spilling magnetic field
-    Coil_R1_plus_L2.ramp(t, spilling_812_coil_ramp_duration,
-                         parameters.offset_field,
-                         spilling_812_offset_field * shutoff,
-                         adwin_ramp_sampling_rate, units='G')
-    parameters.offset_field = spilling_812_offset_field * shutoff
+
+    initial_offset_field = parameters.offset_field
+    initial_gradient_l1 = parameters.gradient_field_coil_l1
+    initial_gradient_r2 = parameters.gradient_field_coil_r2
+
+    if (initial_gradient_l1 != 0 or initial_gradient_r2 != 0) and parameters.offset_field != spilling_812_offset_field * shutoff:
+        ramp_gradient_down = True
+        Coil_L1.customramp(t, spilling_812_coil_ramp_duration, quintic_smoothstep, initial_gradient_l1, 0, samplerate=adwin_ramp_sampling_rate)
+        Coil_R2.customramp(t, spilling_812_coil_ramp_duration, quintic_smoothstep, initial_gradient_r2, 0, samplerate=adwin_ramp_sampling_rate)
+        parameters.gradient_field_coil_l1 = 0
+        parameters.gradient_field_coil_r2 = 0
+        t += spilling_812_coil_ramp_duration + 5 * ms
+        Coil_L1.set_PID(t, None)
+        Coil_R2.set_PID(t, None)
+        Switch_Coil_R2.go_low(t)
+        Switch_Coil_L1.go_low(t)
+
+    if parameters.offset_field != spilling_812_offset_field * shutoff:
+        ramp_field = True
+        Coil_R1_plus_L2.customramp(t,
+                            spilling_812_coil_ramp_duration,
+                            quintic_smoothstep,
+                            parameters.offset_field,
+                            spilling_812_offset_field * shutoff,
+                            samplerate=adwin_ramp_sampling_rate, 
+                            units='G')
+        parameters.offset_field = spilling_812_offset_field * shutoff
     
     t += spilling_812_coil_ramp_duration
     
-    Switch_Coil_R2.go_high(t-500*us)
-    Switch_Coil_L1.go_high(t-500*us)
-    Coil_L1.set_PID(t, LEM_Coil_L1)
-    Coil_R2.set_PID(t, LEM_Coil_R2)
-    Coil_L1.constant(t, 0.001)
-    Coil_R2.constant(t, 0.001)
+    # # Ramp magnetic field to spilling magnetic field
+    # Coil_R1_plus_L2.ramp(t, spilling_812_coil_ramp_duration,
+    #                      parameters.offset_field,
+    #                      spilling_812_offset_field * shutoff,
+    #                      adwin_ramp_sampling_rate, units='G')
+    # parameters.offset_field = spilling_812_offset_field * shutoff
     
-    t += 50*ms
+    # t += spilling_812_coil_ramp_duration
+    
+    # if ramp_gradient_down:
+    #     Switch_Coil_R2.go_high(t)
+    #     Switch_Coil_L1.go_high(t)
+        
+
+    # Coil_L1.constant(t, 0.001)
+    # Coil_R2.constant(t, 0.001)
+    
+    # t += 50*ms
     
     # # Turn on gradient field coils and enable PID
     # Switch_Coil_R2.go_high(t-500*us)
     # Switch_Coil_L1.go_high(t-500*us)
     # Coil_L1.set_PID(t, LEM_Coil_L1, set_output=0)
     # Coil_R2.set_PID(t, LEM_Coil_R2, set_output=0)
+
+    if parameters.gradient_field_coil_l1 == 0 and parameters.gradient_field_coil_r2 == 0:
+        Switch_Coil_L1.go_high(t)
+        Switch_Coil_R2.go_high(t)
+        Coil_L1.set_PID(t, LEM_Coil_L1)
+        Coil_R2.set_PID(t, LEM_Coil_R2)
+        
+    Coil_L1.customramp(t, spilling_812_coil_ramp_duration, quintic_smoothstep, parameters.gradient_field_coil_l1, spilling_812_field_gradient, samplerate=adwin_ramp_sampling_rate)
+    Coil_R2.customramp(t, spilling_812_coil_ramp_duration, quintic_smoothstep, parameters.gradient_field_coil_r2, spilling_812_field_gradient, samplerate=adwin_ramp_sampling_rate)
+    parameters.gradient_field_coil_l1 = spilling_812_field_gradient
+    parameters.gradient_field_coil_r2 = spilling_812_field_gradient
+    t += spilling_812_coil_ramp_duration + 5 * ms
     
-    # Ramp gradient field to spilling gradient
-    Coil_L1.ramp(t, spilling_812_coil_ramp_duration, 0, spilling_812_field_gradient, adwin_ramp_sampling_rate)
-    Coil_R2.ramp(t, spilling_812_coil_ramp_duration, 0, spilling_812_field_gradient, adwin_ramp_sampling_rate)
+    # # Ramp gradient field to spilling gradient
+    # Coil_L1.ramp(t, spilling_812_coil_ramp_duration, 0, spilling_812_field_gradient, adwin_ramp_sampling_rate)
+    # Coil_R2.ramp(t, spilling_812_coil_ramp_duration, 0, spilling_812_field_gradient, adwin_ramp_sampling_rate)
     
-    t += spilling_812_coil_ramp_duration
+    # t += spilling_812_coil_ramp_duration
     
     # Ramp tweezer power to spilling power
     Mixer_808_Tweezer.ramp(t, spilling_812_ramp_duration,
@@ -1415,18 +1575,24 @@ def spilling_812(t, parameters):
     parameters.tweezer_812_power = tweezer_812_evap_end_power
     
     t += spilling_812_ramp_duration
+
+    Coil_L1.customramp(t, spilling_812_coil_ramp_duration, quintic_smoothstep, spilling_812_field_gradient, initial_gradient_l1, samplerate=adwin_ramp_sampling_rate)
+    Coil_R2.customramp(t, spilling_812_coil_ramp_duration, quintic_smoothstep, spilling_812_field_gradient, initial_gradient_r2, samplerate=adwin_ramp_sampling_rate)
+    parameters.gradient_field_coil_l1 = initial_gradient_l1
+    parameters.gradient_field_coil_r2 = initial_gradient_r2
+    t += spilling_812_coil_ramp_duration + 5 * ms
     
-    # Ramp off field gradient
-    Coil_L1.ramp(t, spilling_812_coil_ramp_duration, spilling_812_field_gradient, 0, adwin_ramp_sampling_rate)
-    Coil_R2.ramp(t, spilling_812_coil_ramp_duration, spilling_812_field_gradient, 0, adwin_ramp_sampling_rate)
+    # # Ramp off field gradient
+    # Coil_L1.ramp(t, spilling_812_coil_ramp_duration, spilling_812_field_gradient, 0, adwin_ramp_sampling_rate)
+    # Coil_R2.ramp(t, spilling_812_coil_ramp_duration, spilling_812_field_gradient, 0, adwin_ramp_sampling_rate)
     
-    t += spilling_812_coil_ramp_duration
+    # t += spilling_812_coil_ramp_duration
     
     # Turn off gradient field coils and disable PID
-    Coil_L1.set_PID(t, None, set_output=0)
-    Coil_R2.set_PID(t, None, set_output=0)
-    Switch_Coil_R2.go_low(t)
-    Switch_Coil_L1.go_low(t)
+    # Coil_L1.set_PID(t, None, set_output=0)
+    # Coil_R2.set_PID(t, None, set_output=0)
+    # Switch_Coil_R2.go_low(t)
+    # Switch_Coil_L1.go_low(t)
     
     if spilling_812_ramp_back_field:
         # Ramp magnetic field back to odt prep field
@@ -1463,6 +1629,29 @@ def tweezer_modulation(t, parameters):
     if tweezer_modulation_hold_pid:
         Mixer_Tweezer.set_PID(t, Photodiode_Tweezer_Gain50, set_output='last')
         Mixer_Tweezer.constant(t, parameters.tweezer_pd_gain50_unit_conversion.uW_to_base(parameters.tweezer_power))
+    
+    return t
+
+def tweezer_812_modulation(t, parameters):
+
+    Mixer_808_Tweezer.ramp(t,
+                       tweezer_812_modulation_ramp_duration,
+                       parameters.tweezer_812_pd_after_slm_gain50_unit_conversion.uW_to_base(parameters.tweezer_812_power),
+                       parameters.tweezer_812_pd_after_slm_gain50_unit_conversion.uW_to_base(tweezer_812_modulation_power),
+                       adwin_ramp_sampling_rate)
+    parameters.tweezer_812_power = tweezer_812_modulation_power
+    t += tweezer_812_modulation_ramp_duration
+    
+    if tweezer_812_modulation_hold_pid:
+        Mixer_808_Tweezer.set_PID(t, None, set_output='last')
+    
+    Trap_Modulation_Rigol.set_channel(channel=2, waveform='SIN', freq=tweezer_812_modulation_frequency, amp=tweezer_812_modulation_amplitude, offset=0, output=True)
+    Trap_Modulation_Rigol.set_burst(t, channel=2, ncycles=tweezer_812_modulation_cycles, trigger_source='EXT')
+    t += tweezer_812_modulation_cycles / tweezer_812_modulation_frequency
+    
+    if tweezer_812_modulation_hold_pid:
+        Mixer_808_Tweezer.set_PID(t, Photodiode_808_Tweezer_Gain50, set_output='last')
+        Mixer_808_Tweezer.constant(t, parameters.tweezer_812_pd_after_slm_gain50_unit_conversion.uW_to_base(parameters.tweezer_812_power))
     
     return t
 
@@ -1540,8 +1729,8 @@ def tunnelling(t, parameters):
                          tunnel_coil_field * shutoff,
                          adwin_ramp_sampling_rate, units='G')
     
-    Coil_L1.ramp(t + tunnel_start, tunnel_ramp, 0, tunnel_coil_grad, adwin_ramp_sampling_rate, units='G')
-    Coil_R2.ramp(t + tunnel_start, tunnel_ramp, 0, tunnel_coil_grad, adwin_ramp_sampling_rate, units='G')
+    Coil_L1.ramp(t + tunnel_start, tunnel_ramp, 0, tunnel_coil_grad, adwin_ramp_sampling_rate)
+    Coil_R2.ramp(t + tunnel_start, tunnel_ramp, 0, tunnel_coil_grad, adwin_ramp_sampling_rate)
     
     # Letzte Aktion: Tweezer ramps back enden
     return t + tunnel_start + tunnel_ramp + tunnel_time + tunnel_ramp
