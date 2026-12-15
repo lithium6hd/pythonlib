@@ -1,1 +1,3 @@
-*.pycVariables.h5
+*.pyc
+__pycache__/
+Variables.h5
